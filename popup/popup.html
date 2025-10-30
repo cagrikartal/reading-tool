@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Speechify Study Assistant</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🎓 Speechify Study Assistant</h1>
+      <p class="subtitle">AI-powered study questions for your learning content</p>
+    </header>
+
+    <div class="status">
+      <div id="status-indicator" class="status-inactive">
+        <span class="status-dot"></span>
+        <span id="status-text">Ready</span>
+      </div>
+    </div>
+
+    <div class="info-section">
+      <h2>How to use:</h2>
+      <ol>
+        <li>Open a learning page on Speechify</li>
+        <li>Wait for text extraction (notification will appear)</li>
+        <li>Click the animated dots to see study questions</li>
+      </ol>
+    </div>
+
+    <div class="settings-section">
+      <h2>Settings</h2>
+      <div class="setting-item">
+        <label for="api-key">OpenAI API Key (optional):</label>
+        <input type="password" id="api-key" placeholder="sk-...">
+        <button id="save-api-key">Save</button>
+      </div>
+      <p class="hint">💡 For now, using mock data for testing</p>
+    </div>
+
+    <footer>
+      <small>Version 1.0.0 | By the will of Allah</small>
+    </footer>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

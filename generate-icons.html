@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Icon Generator</title>
+</head>
+<body>
+  <h1>Generating icons...</h1>
+  <canvas id="icon16" width="16" height="16"></canvas>
+  <canvas id="icon48" width="48" height="48"></canvas>
+  <canvas id="icon128" width="128" height="128"></canvas>
+
+  <script>
+    /**
+     * Generate extension icons
+     *
+     * Technical Logic: Uses Canvas API to draw simple graduation cap icon
+     * Creates 16x16, 48x48, and 128x128 PNG files
+     */
+
+    function drawIcon(canvas, size) {
+      const ctx = canvas.getContext('2d');
+
+      // Background gradient
+      const gradient = ctx.createLinearGradient(0, 0, size, size);
+      gradient.addColorStop(0, '#667eea');
+      gradient.addColorStop(1, '#764ba2');
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, size, size);
+
+      // Draw graduation cap emoji as text
+      ctx.fillStyle = 'white';
+      ctx.font = `${size * 0.6}px Arial`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🎓', size / 2, size / 2);
+    }
+
+    // Generate each icon
+    ['icon16', 'icon48', 'icon128'].forEach(id => {
+      const canvas = document.getElementById(id);
+      const size = parseInt(id.replace('icon', ''));
+      drawIcon(canvas, size);
+
+      // Download link
+      const link = document.createElement('a');
+      link.download = `${id}.png`;
+      link.href = canvas.toDataURL();
+      link.textContent = `Download ${id}.png`;
+      link.style.display = 'block';
+      link.style.margin = '10px';
+      document.body.appendChild(link);
+    });
+
+    document.querySelector('h1').textContent = 'Icons generated! Click links to download:';
+  </script>
+</body>
+</html>
