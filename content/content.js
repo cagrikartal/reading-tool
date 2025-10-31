@@ -280,36 +280,59 @@
    * Track ALL text nodes that appear in DOM (for virtual scrolling)
    *
    * Technical Logic: Uses MutationObserver to capture text before it disappears
-   * Stores unique paragraphs in Set
+   * Stores unique text elements in Set - NOW CAPTURES ALL CONTENT TYPES!
    *
-   * @returns {Set<string>} Set of all paragraph texts seen
+   * UPDATED: Now tracks headings, paragraphs, lists, tables, captions - EVERYTHING!
+   *
+   * @returns {Set<string>} Set of all text content seen
    */
   const allSeenParagraphs = new Set();
 
   function startTrackingTextNodes() {
-    console.log('👀 Starting comprehensive text node tracking...');
+    console.log('👀 Starting COMPREHENSIVE text node tracking (ALL elements)...');
+
+    // Define ALL content selectors we want to track
+    // Technical Logic: Capture headings, paragraphs, lists, tables, captions, blockquotes, code
+    const contentSelectors = 'h1, h2, h3, h4, h5, h6, p, li, td, th, figcaption, blockquote, pre, code, span[class*="caption"], div[class*="caption"], div[class*="heading"]';
 
     const observer = new MutationObserver((mutations) => {
       mutations.forEach(mutation => {
         mutation.addedNodes.forEach(node => {
-          // If it's a paragraph or container
+          // If it's an element node
           if (node.nodeType === Node.ELEMENT_NODE) {
-            const paragraphs = node.tagName === 'P'
+            // Find all content elements within this node
+            const elements = node.matches && node.matches(contentSelectors)
               ? [node]
-              : node.querySelectorAll('p');
+              : node.querySelectorAll(contentSelectors);
 
-            paragraphs.forEach(p => {
-              const text = p.textContent.trim();
-              // Track CONTENT paragraphs (100+ chars to catch all real content)
-              // This filters out navigation, buttons, UI elements
-              if (text.length > 100 &&
-                  !text.toLowerCase().includes('navigation') &&
-                  !text.toLowerCase().includes('button') &&
-                  !text.toLowerCase().includes('menu') &&
+            elements.forEach(el => {
+              const text = el.textContent.trim();
+
+              // Track ALL content with minimal filtering
+              // Technical Logic: Only filter out truly empty or pure UI elements
+              // Keep minimum length very low (5 chars) to capture short headings
+              if (text.length >= 5 &&
                   !text.toLowerCase().includes('sign in') &&
-                  !text.toLowerCase().includes('sign up')) {
-                allSeenParagraphs.add(text);
-                console.log(`  ✅ Tracked paragraph (${text.length} chars): ${text.substring(0, 60)}...`);
+                  !text.toLowerCase().includes('sign up') &&
+                  !text.toLowerCase().includes('log in') &&
+                  !text.toLowerCase().includes('log out') &&
+                  !text.toLowerCase().includes('scroll to') &&
+                  !text.toLowerCase().includes('listening')) {
+
+                // Additional check: avoid tracking if text is just a button/nav label or player controls
+                const isUIElement = (
+                  text.length < 15 && (
+                    text.toLowerCase() === 'menu' ||
+                    text.toLowerCase() === 'back' ||
+                    text.toLowerCase() === 'next' ||
+                    text.toLowerCase() === 'close'
+                  )
+                ) || /^\d{1,2}:\d{2}/.test(text); // Filter out timestamps like "14:55"
+
+                if (!isUIElement) {
+                  allSeenParagraphs.add(text);
+                  console.log(`  ✅ Tracked ${el.tagName} (${text.length} chars): ${text.substring(0, 60)}...`);
+                }
               }
             });
           }
@@ -322,15 +345,33 @@
       subtree: true
     });
 
-    // Initial capture
-    document.querySelectorAll('p').forEach(p => {
-      const text = p.textContent.trim();
-      if (text.length > 100) {
-        allSeenParagraphs.add(text);
+    // Initial capture of ALL content elements on page
+    document.querySelectorAll(contentSelectors).forEach(el => {
+      const text = el.textContent.trim();
+      if (text.length >= 5 &&
+          !text.toLowerCase().includes('sign in') &&
+          !text.toLowerCase().includes('sign up') &&
+          !text.toLowerCase().includes('log in') &&
+          !text.toLowerCase().includes('log out') &&
+          !text.toLowerCase().includes('scroll to') &&
+          !text.toLowerCase().includes('listening')) {
+
+        const isUIElement = (
+          text.length < 15 && (
+            text.toLowerCase() === 'menu' ||
+            text.toLowerCase() === 'back' ||
+            text.toLowerCase() === 'next' ||
+            text.toLowerCase() === 'close'
+          )
+        ) || /^\d{1,2}:\d{2}/.test(text); // Filter out timestamps like "14:55"
+
+        if (!isUIElement) {
+          allSeenParagraphs.add(text);
+        }
       }
     });
 
-    console.log(`  ✓ Tracking started, ${allSeenParagraphs.size} paragraphs captured initially`);
+    console.log(`  ✓ Tracking started, ${allSeenParagraphs.size} content elements captured initially`);
 
     return observer;
   }
@@ -632,9 +673,38 @@
 
     // Add button click handler
     document.getElementById('view-extracted-text').addEventListener('click', () => {
-      console.log('📄 EXTRACTED TEXT:\n', result.text);
+      // Print full text in 3 chunks to avoid console truncation
+      const fullText = result.text;
+      const totalLength = fullText.length;
+      const chunkSize = Math.ceil(totalLength / 3);
+
+      console.log('\n📄 ==================== FULL EXTRACTED TEXT (3 CHUNKS) ====================');
+      console.log(`📊 Total length: ${totalLength} characters`);
+      console.log(`📝 Total words: ${result.wordCount} words`);
+      console.log('==========================================================================\n');
+
+      // Chunk 1 (First third)
+      console.log('🔹 CHUNK 1 of 3 (First third):');
+      console.log('─'.repeat(80));
+      console.log(fullText.substring(0, chunkSize));
+      console.log('\n');
+
+      // Chunk 2 (Middle third)
+      console.log('🔹 CHUNK 2 of 3 (Middle third):');
+      console.log('─'.repeat(80));
+      console.log(fullText.substring(chunkSize, chunkSize * 2));
+      console.log('\n');
+
+      // Chunk 3 (Last third)
+      console.log('🔹 CHUNK 3 of 3 (Last third):');
+      console.log('─'.repeat(80));
+      console.log(fullText.substring(chunkSize * 2));
+      console.log('\n');
+
+      console.log('==================== END OF FULL EXTRACTED TEXT ====================\n');
       console.log('📊 Full Extraction Details:', result);
-      alert(`Extracted ${result.wordCount} words. Check console for full text.`);
+
+      alert(`Extracted ${result.wordCount} words. Check console for full text in 3 chunks.`);
     });
 
     // Auto-dismiss after 10 seconds
