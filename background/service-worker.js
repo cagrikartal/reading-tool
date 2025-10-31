@@ -126,26 +126,62 @@ async function callGemini(text, apiKey) {
 
 CRITICAL INSTRUCTIONS:
 1. Read through the ENTIRE text carefully
-2. Identify natural thematic boundaries and logical learning units
-3. Create sections that are pedagogically sound - each section should cover ONE coherent topic or concept
-4. Be systematic and thorough in your analysis
+2. First, create PRE-STUDY MATERIALS (priming content) to help students prepare
+3. Then, identify natural thematic boundaries and logical learning units
+4. Create sections that are pedagogically sound - each section should cover ONE coherent topic or concept
+5. Be systematic and thorough in your analysis
 
+PART 1: PRE-STUDY MATERIALS (Priming Content)
+Provide comprehensive pre-study materials to prime the learner:
+
+1. **Overview**: A high-level summary (3-5 sentences) of what this material covers - the big picture
+2. **Why Care**: Explain why this material matters (2-4 sentences) - motivation, relevance, real-world applications
+3. **Table of Contents**: List all major sections with brief explanations of why each section is valuable to learn
+4. **Key Terms**: Define 5-10 important terms that appear throughout the material - create a primer glossary
+
+PART 2: DETAILED SECTIONS
 For EACH section, provide:
 1. **Starting Sentence**: The EXACT first sentence from the original text that begins this section (copy it word-for-word)
 2. A clear, descriptive title that captures the main topic
-3. 3-5 high-quality question-answer pairs that:
+3. **Why This Section Matters**: 2-3 sentences explaining why this specific section is important, what value it provides, and how it connects to the bigger picture or real-world applications
+4. 3-5 high-quality question-answer pairs that:
    - Test deep understanding (not just memorization)
    - Cover the most important points in that section
    - Include complete, educational answers
-4. Key concepts: 2-4 important terms, definitions, or ideas that students should remember
-5. Additional notes: Any important context, examples, or connections to other concepts
+5. Key concepts: 2-4 important terms, definitions, or ideas that students should remember
+6. Additional notes: Any important context, examples, or connections to other concepts
 
 Return your response as valid JSON in this EXACT format:
 {
+  "preStudyMaterials": {
+    "overview": "High-level summary of the entire material (3-5 sentences)...",
+    "whyCare": "Why this material matters - motivation and relevance (2-4 sentences)...",
+    "tableOfContents": [
+      {
+        "sectionTitle": "Section 1 Title",
+        "learningValue": "Why this section is important to learn (1-2 sentences)"
+      },
+      {
+        "sectionTitle": "Section 2 Title",
+        "learningValue": "Why this section is important to learn (1-2 sentences)"
+      }
+    ],
+    "keyTerms": [
+      {
+        "term": "Important Term 1",
+        "definition": "Clear, concise definition (1-2 sentences)"
+      },
+      {
+        "term": "Important Term 2",
+        "definition": "Clear, concise definition (1-2 sentences)"
+      }
+    ]
+  },
   "sections": [
     {
       "startingSentence": "Copy the exact first sentence of this section from the original text.",
       "title": "Clear, descriptive section title",
+      "whyMatters": "Explanation of why this specific section is important (2-3 sentences). Describe the value it provides to the learner and how it connects to real-world applications or the bigger picture.",
       "questions": [
         {
           "question": "Thoughtful question testing understanding?",
@@ -169,12 +205,20 @@ Return your response as valid JSON in this EXACT format:
 CRITICAL: The startingSentence must be copied EXACTLY from the source text - this is used to place study materials at the correct location.
 
 QUALITY STANDARDS:
+- Pre-study materials should prime the learner's mind for what's coming
 - Create 5-8 sections depending on text length and complexity
 - Each section should be substantial and meaningful
 - Questions should require thought, not just recall
 - Answers should teach, not just state facts
 - Key concepts should be the building blocks of understanding
 - Notes should add value and deepen comprehension
+
+LANGUAGE GUIDELINES:
+- IMPORTANT: Avoid using "will" when describing future outcomes or benefits
+- Instead, use present tense or general statements (e.g., "This section helps" instead of "This section will help")
+- Use phrases like "can", "may", "helps to", "provides", "enables" rather than definitive future statements
+- Example: "Understanding this material helps develop skills" instead of "Understanding this material will develop skills"
+- This applies to all explanatory text: overview, whyCare, whyMatters, learningValue, and notes
 
 Take your time. Be thorough. Be meticulous. Create study materials that will genuinely help students learn.
 
@@ -274,6 +318,32 @@ ${text.substring(0, 15000)}${text.length > 15000 ? '\n\n[Text truncated for API 
   }
 
   // Validate structure
+  // Business Logic: Pre-study materials are critical for priming the learner
+  // Technical Logic: Validate structure and provide defaults for defensive programming
+  if (!parsed.preStudyMaterials) {
+    console.warn('⚠️ Missing preStudyMaterials in LLM response, using defaults');
+    parsed.preStudyMaterials = {
+      overview: 'Study materials for the content ahead.',
+      whyCare: 'Understanding this material will enhance your knowledge.',
+      tableOfContents: [],
+      keyTerms: []
+    };
+  } else {
+    // Validate and provide defaults for pre-study materials fields
+    if (!parsed.preStudyMaterials.overview) {
+      parsed.preStudyMaterials.overview = 'Study materials for the content ahead.';
+    }
+    if (!parsed.preStudyMaterials.whyCare) {
+      parsed.preStudyMaterials.whyCare = 'Understanding this material will enhance your knowledge.';
+    }
+    if (!Array.isArray(parsed.preStudyMaterials.tableOfContents)) {
+      parsed.preStudyMaterials.tableOfContents = [];
+    }
+    if (!Array.isArray(parsed.preStudyMaterials.keyTerms)) {
+      parsed.preStudyMaterials.keyTerms = [];
+    }
+  }
+
   if (!parsed.sections || !Array.isArray(parsed.sections)) {
     throw new Error('Invalid response structure: missing sections array');
   }
@@ -281,6 +351,7 @@ ${text.substring(0, 15000)}${text.length > 15000 ? '\n\n[Text truncated for API 
   // Validate each section
   // Business Logic: Ensure all required fields are present for quality study materials
   // Technical Logic: Validate structure and provide defaults where appropriate
+  console.log(`🔍 Validating ${parsed.sections.length} sections...`);
   parsed.sections.forEach((section, index) => {
     if (!section.title || !Array.isArray(section.questions) || !Array.isArray(section.keyConcepts)) {
       throw new Error(`Invalid section ${index + 1}: missing required fields (title, questions, or keyConcepts)`);
@@ -288,8 +359,17 @@ ${text.substring(0, 15000)}${text.length > 15000 ? '\n\n[Text truncated for API 
 
     // startingSentence is critical for placement - warn if missing
     if (!section.startingSentence || section.startingSentence.trim().length === 0) {
-      console.warn(`Section ${index + 1}: missing startingSentence, will use fallback positioning`);
+      console.warn(`  ⚠️ Section ${index + 1} "${section.title}": missing startingSentence, will use fallback positioning`);
       section.startingSentence = ''; // Empty string as fallback
+    }
+
+    // whyMatters field - provide default if missing
+    // Business Logic: Each section should explain its importance to motivate learning
+    if (!section.whyMatters || section.whyMatters.trim().length === 0) {
+      console.warn(`  ⚠️ Section ${index + 1} "${section.title}": missing whyMatters, using default`);
+      section.whyMatters = 'This section covers important concepts that build upon previous material and prepare you for advanced topics.';
+    } else {
+      console.log(`  ✅ Section ${index + 1} "${section.title}": has whyMatters (${section.whyMatters.length} chars)`);
     }
 
     // Ensure questions have both question and answer
@@ -310,7 +390,13 @@ ${text.substring(0, 15000)}${text.length > 15000 ? '\n\n[Text truncated for API 
     }
   });
 
-  console.log(`✅ Parsed ${parsed.sections.length} sections successfully`);
+  // Log validation summary
+  const sectionsWithWhyMatters = parsed.sections.filter(s => s.whyMatters && s.whyMatters !== 'This section covers important concepts that build upon previous material and prepare you for advanced topics.').length;
+  console.log(`✅ Validation complete: ${parsed.sections.length} sections parsed`);
+  console.log(`📊 whyMatters status: ${sectionsWithWhyMatters}/${parsed.sections.length} sections have LLM-generated whyMatters`);
+  if (sectionsWithWhyMatters < parsed.sections.length) {
+    console.warn(`⚠️ ${parsed.sections.length - sectionsWithWhyMatters} sections using default whyMatters - check LLM response`);
+  }
 
   return parsed;
 }
@@ -428,11 +514,12 @@ ${text.substring(0, 15000)}${text.length > 15000 ? '\n\n[Text truncated for API 
 /**
  * Generate mock analysis for testing
  *
- * Technical Logic: Simulates LLM response structure
- * Will be replaced with actual API call
+ * Technical Logic: Simulates LLM response structure with pre-study materials
+ * Business Logic: Provides fallback when API fails, useful for development
+ * Defensive Programming: Ensures extension works even without API access
  *
  * @param {string} text - Input text
- * @returns {Object} Mock analysis result
+ * @returns {Object} Mock analysis result with preStudyMaterials and sections
  */
 function generateMockAnalysis(text) {
   // Simple mock: split text into roughly equal sections
@@ -446,18 +533,66 @@ function generateMockAnalysis(text) {
 
     sections.push({
       title: `Section ${sections.length + 1}`,
+      startingSentence: sectionWords.slice(0, 15).join(' '),
       startPos: text.indexOf(sectionWords[0]),
       endPos: text.indexOf(sectionWords[sectionWords.length - 1]) + sectionWords[sectionWords.length - 1].length,
+      whyMatters: `This section is crucial because it ${sections.length === 0 ? 'establishes the foundational principles' : sections.length === Math.floor(words.length / wordsPerSection) - 1 ? 'synthesizes all previous concepts and demonstrates their practical application' : 'builds upon earlier material and introduces essential concepts'}. Understanding this content will enhance your ability to apply these ideas in real-world scenarios and prepares you for more advanced topics ahead.`,
       questions: [
-        `What are the key concepts in this section?`,
-        `How does this section relate to the overall topic?`,
-        `Can you summarize this section in your own words?`
+        {
+          question: `What are the key concepts in this section?`,
+          answer: `This section covers important foundational concepts that are essential for understanding the material.`
+        },
+        {
+          question: `How does this section relate to the overall topic?`,
+          answer: `This section builds upon previous concepts and connects to the broader themes of the material.`
+        },
+        {
+          question: `Can you summarize this section in your own words?`,
+          answer: `Review the section content and identify the main ideas, then express them in your own language.`
+        }
       ],
-      keyConcepts: ['Concept 1', 'Concept 2', 'Concept 3']
+      keyConcepts: ['Concept 1', 'Concept 2', 'Concept 3'],
+      notes: 'This is a mock section generated for testing purposes.'
     });
   }
 
-  return { sections };
+  // Generate mock pre-study materials
+  // Business Logic: Provides priming content even in mock mode for testing UI
+  const preStudyMaterials = {
+    overview: `This material covers important educational content designed to enhance your learning experience. The following sections provide a comprehensive exploration of the subject matter, building from foundational concepts to advanced applications. Each section is carefully structured to facilitate progressive learning and deep understanding.`,
+    whyCare: `Understanding this material is crucial for developing a solid foundation in the subject. The concepts presented here are widely applicable in real-world scenarios and will enhance your analytical and problem-solving skills. Mastering this content will prepare you for more advanced topics and practical applications in your field of study.`,
+    tableOfContents: sections.map((section, idx) => ({
+      sectionTitle: section.title,
+      learningValue: `This section introduces ${idx === 0 ? 'foundational' : idx === sections.length - 1 ? 'advanced' : 'core'} concepts that are essential for building a comprehensive understanding of the material. You'll gain insights into key principles and their practical applications.`
+    })),
+    keyTerms: [
+      {
+        term: 'Fundamental Concept',
+        definition: 'A basic principle or idea that serves as the foundation for understanding more complex topics.'
+      },
+      {
+        term: 'Core Methodology',
+        definition: 'The primary approach or set of techniques used to analyze and solve problems in this domain.'
+      },
+      {
+        term: 'Applied Framework',
+        definition: 'A structured system for organizing and implementing theoretical concepts in practical situations.'
+      },
+      {
+        term: 'Critical Analysis',
+        definition: 'The process of carefully examining information to evaluate its validity, relevance, and implications.'
+      },
+      {
+        term: 'Synthesis',
+        definition: 'The act of combining different ideas or pieces of information to create a coherent understanding.'
+      }
+    ]
+  };
+
+  return {
+    preStudyMaterials,
+    sections
+  };
 }
 
 /**

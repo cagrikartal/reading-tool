@@ -745,6 +745,15 @@
         console.log(`✅ LLM analysis complete via ${response.provider || 'Unknown'}!`);
         console.log(`📊 Sections generated: ${response.data.sections.length}`);
 
+        // Log pre-study materials
+        // Business Logic: Pre-study materials prime the learner before diving into content
+        if (response.data.preStudyMaterials) {
+          console.log(`📚 Pre-study materials generated:`);
+          console.log(`   Overview: ${response.data.preStudyMaterials.overview.substring(0, 100)}...`);
+          console.log(`   Key Terms: ${response.data.preStudyMaterials.keyTerms.length}`);
+          console.log(`   Table of Contents: ${response.data.preStudyMaterials.tableOfContents.length} sections`);
+        }
+
         // Log sections for debugging
         response.data.sections.forEach((section, index) => {
           console.log(`  ${index + 1}. ${section.title}`);
@@ -753,7 +762,9 @@
         });
 
         // Store analysis results
+        // Technical Logic: Store both sections and pre-study materials for UI display
         window.speechifyAssistant.analysis = response.data;
+        window.speechifyAssistant.preStudyMaterials = response.data.preStudyMaterials;
         window.speechifyAssistant.usingMock = response.usingMock;
         window.speechifyAssistant.provider = response.provider;
 
@@ -773,7 +784,19 @@
         // Show analysis notification
         showAnalysisNotification(response.data, response.usingMock, response.provider);
 
-        // Inject dots with REAL LLM data
+        // Display pre-study materials panel FIRST (priming)
+        // Business Logic: Show pre-study materials before dots to prime the learner
+        // Feature Logic: Panel appears at top, dots appear in content
+        // Technical Logic: Pass sections array so we can show detailed whyMatters for each section
+        if (response.data.preStudyMaterials) {
+          console.log('🎨 Preparing to display pre-study panel with sections data...');
+          console.log(`📦 Sections array length: ${response.data.sections ? response.data.sections.length : 'null/undefined'}`);
+          setTimeout(() => {
+            displayPreStudyMaterials(response.data.preStudyMaterials, response.provider, response.data.sections);
+          }, 500);
+        }
+
+        // Inject dots with REAL LLM data (after pre-study materials)
         setTimeout(() => {
           injectStudyDotsWithLLMData(response.data);
         }, 1000);
@@ -1415,6 +1438,390 @@
   }
 
   /**
+   * Display pre-study materials panel at top of page
+   *
+   * Feature Logic: Creates floating panel with priming materials
+   * Business Logic: Primes learner's mind before diving into content
+   * Technical Logic: Collapsible sections, sticky positioning, beautiful UI
+   *
+   * @param {Object} preStudyData - Pre-study materials from LLM
+   * @param {string} provider - AI provider (Gemini, OpenAI, Mock)
+   * @param {Array} sections - Full sections data with whyMatters for each section
+   */
+  function displayPreStudyMaterials(preStudyData, provider = 'AI', sections = null) {
+    console.log('📚 Displaying pre-study materials panel...');
+    console.log(`📊 Sections data received: ${sections ? 'YES' : 'NO'}`);
+    if (sections) {
+      console.log(`📊 Number of sections: ${sections.length}`);
+      // Log whyMatters availability for each section
+      sections.forEach((section, idx) => {
+        if (section.whyMatters) {
+          console.log(`  ✅ Section ${idx + 1} has whyMatters (${section.whyMatters.length} chars): "${section.whyMatters.substring(0, 80)}..."`);
+        } else {
+          console.warn(`  ⚠️ Section ${idx + 1} missing whyMatters, will use fallback`);
+        }
+      });
+    }
+
+    // Remove existing panel if present
+    const existing = document.getElementById('speechify-prestudy-panel');
+    if (existing) existing.remove();
+
+    // Create main panel container
+    // Technical Logic: Fixed positioning at top-right, with high z-index
+    // UX: Starts minimized to not overwhelm, expands on click
+    const panel = document.createElement('div');
+    panel.id = 'speechify-prestudy-panel';
+    panel.style.cssText = `
+      position: fixed;
+      top: 80px;
+      right: 20px;
+      width: 400px;
+      max-height: 80vh;
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+      z-index: 999998;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      overflow: hidden;
+      transition: all 0.3s ease;
+      animation: slideInRight 0.4s ease-out;
+    `;
+
+    // Header with title and minimize button
+    const header = document.createElement('div');
+    header.style.cssText = `
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 16px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+    `;
+    header.innerHTML = `
+      <div>
+        <div style="font-weight: 600; font-size: 18px;">📚 Pre-Study Materials</div>
+        <div style="font-size: 12px; opacity: 0.9; margin-top: 2px;">Priming for better learning</div>
+      </div>
+      <button id="toggle-prestudy-panel" style="
+        background: rgba(255,255,255,0.2);
+        border: none;
+        color: white;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        cursor: pointer;
+        font-size: 18px;
+        transition: all 0.2s;
+      ">−</button>
+    `;
+
+    // Content container (scrollable)
+    const content = document.createElement('div');
+    content.id = 'prestudy-content';
+    content.style.cssText = `
+      max-height: calc(80vh - 80px);
+      overflow-y: auto;
+      padding: 20px;
+    `;
+
+    // Build content sections
+    let contentHTML = '';
+
+    // 1. Overview Section
+    contentHTML += `
+      <div style="margin-bottom: 24px;">
+        <div style="
+          font-weight: 600;
+          font-size: 16px;
+          color: #667eea;
+          margin-bottom: 8px;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        ">
+          <span>🎯</span>
+          <span>Overview</span>
+        </div>
+        <div style="
+          background: #f0f4ff;
+          padding: 12px;
+          border-radius: 8px;
+          border-left: 3px solid #667eea;
+          color: #333;
+          font-size: 14px;
+          line-height: 1.6;
+        ">
+          ${preStudyData.overview}
+        </div>
+      </div>
+    `;
+
+    // 2. Why Care Section
+    contentHTML += `
+      <div style="margin-bottom: 24px;">
+        <div style="
+          font-weight: 600;
+          font-size: 16px;
+          color: #f59e0b;
+          margin-bottom: 8px;
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        ">
+          <span>💡</span>
+          <span>Why This Matters (Allah knows best)</span>
+        </div>
+        <div style="
+          background: #fffbeb;
+          padding: 12px;
+          border-radius: 8px;
+          border-left: 3px solid #f59e0b;
+          color: #333;
+          font-size: 14px;
+          line-height: 1.6;
+        ">
+          ${preStudyData.whyCare}
+        </div>
+      </div>
+    `;
+
+    // 3. Table of Contents with detailed "Why This Section Matters"
+    // Business Logic: Show detailed motivation for each section, not just brief summary
+    // Technical Logic: Use sections.whyMatters if available, fallback to tableOfContents.learningValue
+    if (preStudyData.tableOfContents && preStudyData.tableOfContents.length > 0) {
+      console.log('📋 Building Table of Contents with detailed whyMatters...');
+
+      contentHTML += `
+        <div style="margin-bottom: 24px;">
+          <div style="
+            font-weight: 600;
+            font-size: 16px;
+            color: #10b981;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+          ">
+            <span>📋</span>
+            <span>What You'll Learn</span>
+          </div>
+          <div style="
+            background: #f0fdf4;
+            padding: 12px;
+            border-radius: 8px;
+            border-left: 3px solid #10b981;
+          ">
+            ${preStudyData.tableOfContents.map((item, idx) => {
+              // Get both the brief summary AND detailed whyMatters
+              // Business Logic: Show what the section covers (learningValue) + why it matters (whyMatters)
+              const briefSummary = item.learningValue || 'An important section to learn.';
+              const detailedWhyMatters = sections && sections[idx] && sections[idx].whyMatters
+                ? sections[idx].whyMatters
+                : null;
+
+              // Log what we're showing
+              console.log(`  📝 Section ${idx + 1} "${item.sectionTitle}":`);
+              console.log(`     Brief summary: "${briefSummary.substring(0, 80)}..."`);
+              if (detailedWhyMatters) {
+                console.log(`     Why matters: "${detailedWhyMatters.substring(0, 80)}..."`);
+              } else {
+                console.log(`     Why matters: NOT AVAILABLE (will show summary only)`);
+              }
+
+              return `
+                <div style="margin-bottom: ${idx < preStudyData.tableOfContents.length - 1 ? '20px' : '0'};">
+                  <div style="
+                    font-weight: 600;
+                    color: #10b981;
+                    font-size: 14px;
+                    margin-bottom: 8px;
+                  ">
+                    ${idx + 1}. ${item.sectionTitle}
+                  </div>
+
+                  <!-- Brief Summary: What this section covers -->
+                  <div style="
+                    color: #555;
+                    font-size: 12px;
+                    line-height: 1.6;
+                    padding-left: 12px;
+                    margin-bottom: 8px;
+                  ">
+                    ${briefSummary}
+                  </div>
+
+                  ${detailedWhyMatters ? `
+                    <!-- Detailed Why Matters: Why this section is important -->
+                    <div style="
+                      color: #555;
+                      font-size: 12px;
+                      line-height: 1.6;
+                      padding-left: 12px;
+                      border-left: 2px solid #a7f3d0;
+                      padding-left: 12px;
+                      background: rgba(167, 243, 208, 0.1);
+                      padding: 8px 12px;
+                      border-radius: 4px;
+                    ">
+                      <div style="
+                        font-weight: 600;
+                        color: #059669;
+                        font-size: 11px;
+                        text-transform: uppercase;
+                        letter-spacing: 0.5px;
+                        margin-bottom: 4px;
+                      ">💡 Why This Section Matters (Allah knows best):</div>
+                      ${detailedWhyMatters}
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // 4. Key Terms Glossary
+    if (preStudyData.keyTerms && preStudyData.keyTerms.length > 0) {
+      contentHTML += `
+        <div style="margin-bottom: 12px;">
+          <div style="
+            font-weight: 600;
+            font-size: 16px;
+            color: #8b5cf6;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+          ">
+            <span>📖</span>
+            <span>Key Terms to Know</span>
+          </div>
+          <div style="
+            background: #faf5ff;
+            padding: 12px;
+            border-radius: 8px;
+            border-left: 3px solid #8b5cf6;
+          ">
+            ${preStudyData.keyTerms.map((term, idx) => `
+              <div style="margin-bottom: ${idx < preStudyData.keyTerms.length - 1 ? '12px' : '0'};">
+                <div style="
+                  font-weight: 600;
+                  color: #8b5cf6;
+                  font-size: 13px;
+                  margin-bottom: 2px;
+                ">
+                  ${term.term}
+                </div>
+                <div style="
+                  color: #555;
+                  font-size: 12px;
+                  line-height: 1.5;
+                  padding-left: 12px;
+                ">
+                  ${term.definition}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    // AI Provider Badge
+    contentHTML += `
+      <div style="
+        text-align: center;
+        padding: 8px;
+        background: linear-gradient(135deg, #f0f4ff 0%, #e0e7ff 100%);
+        border-radius: 8px;
+        font-size: 11px;
+        color: #667eea;
+        margin-top: 16px;
+      ">
+        ✨ Generated by ${provider}
+      </div>
+    `;
+
+    content.innerHTML = contentHTML;
+
+    // Add animation styles
+    const style = document.createElement('style');
+    style.textContent = `
+      @keyframes slideInRight {
+        from {
+          transform: translateX(450px);
+          opacity: 0;
+        }
+        to {
+          transform: translateX(0);
+          opacity: 1;
+        }
+      }
+      #toggle-prestudy-panel:hover {
+        background: rgba(255,255,255,0.3) !important;
+      }
+      #prestudy-content::-webkit-scrollbar {
+        width: 6px;
+      }
+      #prestudy-content::-webkit-scrollbar-track {
+        background: #f1f1f1;
+        border-radius: 10px;
+      }
+      #prestudy-content::-webkit-scrollbar-thumb {
+        background: #667eea;
+        border-radius: 10px;
+      }
+      #prestudy-content::-webkit-scrollbar-thumb:hover {
+        background: #5568d3;
+      }
+    `;
+    document.head.appendChild(style);
+
+    // Assemble panel
+    panel.appendChild(header);
+    panel.appendChild(content);
+    document.body.appendChild(panel);
+
+    // Toggle minimize/maximize functionality
+    // Technical Logic: Collapse content while keeping header visible
+    let isMinimized = false;
+    document.getElementById('toggle-prestudy-panel').addEventListener('click', (e) => {
+      e.stopPropagation();
+      isMinimized = !isMinimized;
+
+      if (isMinimized) {
+        content.style.display = 'none';
+        panel.style.width = '240px';
+        document.getElementById('toggle-prestudy-panel').textContent = '+';
+      } else {
+        content.style.display = 'block';
+        panel.style.width = '400px';
+        document.getElementById('toggle-prestudy-panel').textContent = '−';
+      }
+    });
+
+    // Click header to toggle
+    header.addEventListener('click', (e) => {
+      if (e.target.id !== 'toggle-prestudy-panel') {
+        document.getElementById('toggle-prestudy-panel').click();
+      }
+    });
+
+    // Log summary
+    const sectionsWithWhyMatters = sections ? sections.filter(s => s.whyMatters).length : 0;
+    const totalSections = sections ? sections.length : 0;
+    console.log(`✅ Pre-study materials panel displayed!`);
+    console.log(`📊 Summary: ${sectionsWithWhyMatters}/${totalSections} sections have detailed whyMatters`);
+    if (sectionsWithWhyMatters < totalSections) {
+      console.warn(`⚠️ ${totalSections - sectionsWithWhyMatters} sections are using fallback learningValue instead of detailed whyMatters`);
+    }
+  }
+
+  /**
    * Show quiz modal with questions
    *
    * @param {Object} section - Section data with questions
@@ -1519,6 +1926,23 @@
           ×
         </button>
       </div>
+
+      ${section.whyMatters && section.whyMatters.trim() ? `
+        <div style="margin-bottom: 20px;">
+          <div style="font-weight: 500; color: #f59e0b; margin-bottom: 8px;">💡 Why This Section Matters (Allah knows best):</div>
+          <div style="
+            background: #fffbeb;
+            border-left: 3px solid #f59e0b;
+            padding: 12px;
+            border-radius: 4px;
+            font-size: 14px;
+            line-height: 1.6;
+            color: #555;
+          ">
+            ${section.whyMatters}
+          </div>
+        </div>
+      ` : ''}
 
       <div style="margin-bottom: 20px;">
         <div style="font-weight: 500; color: #667eea; margin-bottom: 8px;">Key Concepts:</div>
