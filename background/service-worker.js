@@ -140,16 +140,34 @@ Provide comprehensive pre-study materials to prime the learner:
 4. **Key Terms**: Define 5-10 important terms that appear throughout the material - create a primer glossary
 
 PART 2: DETAILED SECTIONS
-For EACH section, provide:
+For EACH section, you MUST provide ALL of the following (this is MANDATORY):
+
 1. **Starting Sentence**: The EXACT first sentence from the original text that begins this section (copy it word-for-word)
+
 2. A clear, descriptive title that captures the main topic
+
 3. **Why This Section Matters**: 2-3 sentences explaining why this specific section is important, what value it provides, and how it connects to the bigger picture or real-world applications
-4. 3-5 high-quality question-answer pairs that:
+
+4. **MULTIPLE CHOICE QUESTIONS** (REQUIRED - DO NOT SKIP THIS):
+   - This field is called "multipleChoiceQuestions" and it is MANDATORY
+   - Generate AS MANY multiple choice questions AS NEEDED to thoroughly cover ALL important concepts in this section
+   - Do NOT limit yourself to a specific number - create enough questions to test every key concept
+   - Each MCQ MUST have:
+     * "question": The question text
+     * "options": An array of exactly 4 answer choices
+     * "correctAnswer": A number (0, 1, 2, or 3) indicating which option is correct
+     * "explanation": Detailed explanation of why the correct answer is right and why wrong answers are incorrect
+   - IMPORTANT: Even for short sections, generate at least 3-5 MCQs
+   - For longer sections, generate 6-10+ MCQs to ensure comprehensive coverage
+
+5. 3-5 high-quality open-ended question-answer pairs that:
    - Test deep understanding (not just memorization)
    - Cover the most important points in that section
    - Include complete, educational answers
-5. Key concepts: 2-4 important terms, definitions, or ideas that students should remember
-6. Additional notes: Any important context, examples, or connections to other concepts
+
+6. Key concepts: 2-4 important terms, definitions, or ideas that students should remember
+
+7. Additional notes: Any important context, examples, or connections to other concepts
 
 Return your response as valid JSON in this EXACT format:
 {
@@ -182,6 +200,41 @@ Return your response as valid JSON in this EXACT format:
       "startingSentence": "Copy the exact first sentence of this section from the original text.",
       "title": "Clear, descriptive section title",
       "whyMatters": "Explanation of why this specific section is important (2-3 sentences). Describe the value it provides to the learner and how it connects to real-world applications or the bigger picture.",
+      "multipleChoiceQuestions": [
+        {
+          "question": "What is the main concept discussed in this part?",
+          "options": [
+            "Option A - First possibility",
+            "Option B - Second possibility",
+            "Option C - Third possibility",
+            "Option D - Fourth possibility"
+          ],
+          "correctAnswer": 1,
+          "explanation": "Detailed explanation of why option B is correct, and why the other options are incorrect. This should teach the concept, not just state the answer."
+        },
+        {
+          "question": "Another important concept question?",
+          "options": [
+            "Option A",
+            "Option B",
+            "Option C",
+            "Option D"
+          ],
+          "correctAnswer": 2,
+          "explanation": "Thorough explanation teaching the concept."
+        },
+        {
+          "question": "Yet another key concept?",
+          "options": [
+            "Option A",
+            "Option B",
+            "Option C",
+            "Option D"
+          ],
+          "correctAnswer": 0,
+          "explanation": "Complete educational explanation."
+        }
+      ],
       "questions": [
         {
           "question": "Thoughtful question testing understanding?",
@@ -220,6 +273,13 @@ LANGUAGE GUIDELINES:
 - Example: "Understanding this material helps develop skills" instead of "Understanding this material will develop skills"
 - This applies to all explanatory text: overview, whyCare, whyMatters, learningValue, and notes
 
+CRITICAL REMINDER BEFORE YOU START:
+- Every section MUST include the "multipleChoiceQuestions" array
+- Do NOT skip or omit multipleChoiceQuestions from any section
+- Generate at least 3-5 MCQs per section minimum
+- For longer or more complex sections, generate 6-10+ MCQs
+- This is MANDATORY - the response will be considered invalid without MCQs
+
 Take your time. Be thorough. Be meticulous. Create study materials that will genuinely help students learn.
 
 TEXT TO ANALYZE:
@@ -246,7 +306,7 @@ ${text.substring(0, 15000)}${text.length > 15000 ? '\n\n[Text truncated for API 
       }],
       generationConfig: {
         temperature: 0.7,
-        maxOutputTokens: 20000, // High limit for detailed, comprehensive study materials (free tier: 32k/min)
+        maxOutputTokens: 65536, // MAXIMUM limit for Gemini 2.5 Pro - comprehensive study materials with many MCQs
         topP: 0.8,
         topK: 40
       }
@@ -372,7 +432,46 @@ ${text.substring(0, 15000)}${text.length > 15000 ? '\n\n[Text truncated for API 
       console.log(`  ✅ Section ${index + 1} "${section.title}": has whyMatters (${section.whyMatters.length} chars)`);
     }
 
-    // Ensure questions have both question and answer
+    // Validate and provide defaults for multiple choice questions
+    // Business Logic: MCQs provide immediate, interactive testing of knowledge
+    // Technical Logic: Ensure all MCQs have required structure (question, options array, correctAnswer index, explanation)
+
+    // DEBUG: Log what fields this section actually has
+    console.log(`  🔍 Section ${index + 1} "${section.title}" fields:`, Object.keys(section));
+
+    if (!Array.isArray(section.multipleChoiceQuestions)) {
+      console.error(`  🚨 Section ${index + 1} "${section.title}": MISSING multipleChoiceQuestions array! Gemini did not generate MCQs!`);
+      console.log(`     This is a critical error - the LLM response did not include the required multipleChoiceQuestions field.`);
+      section.multipleChoiceQuestions = [];
+    } else {
+      console.log(`  ✅ Section ${index + 1} "${section.title}": has ${section.multipleChoiceQuestions.length} multiple choice questions`);
+
+      // Validate each MCQ
+      section.multipleChoiceQuestions.forEach((mcq, mcqIdx) => {
+        // Validate question text
+        if (!mcq.question || mcq.question.trim().length === 0) {
+          throw new Error(`Section ${index + 1}, MCQ ${mcqIdx + 1}: missing question text`);
+        }
+
+        // Validate options array
+        if (!Array.isArray(mcq.options) || mcq.options.length !== 4) {
+          throw new Error(`Section ${index + 1}, MCQ ${mcqIdx + 1}: options must be an array of exactly 4 strings`);
+        }
+
+        // Validate correctAnswer index
+        if (typeof mcq.correctAnswer !== 'number' || mcq.correctAnswer < 0 || mcq.correctAnswer > 3) {
+          throw new Error(`Section ${index + 1}, MCQ ${mcqIdx + 1}: correctAnswer must be a number between 0 and 3`);
+        }
+
+        // Validate explanation
+        if (!mcq.explanation || mcq.explanation.trim().length === 0) {
+          console.warn(`Section ${index + 1}, MCQ ${mcqIdx + 1}: missing explanation, using default`);
+          mcq.explanation = `The correct answer is ${String.fromCharCode(65 + mcq.correctAnswer)}. Review the section content to understand why.`;
+        }
+      });
+    }
+
+    // Ensure open-ended questions have both question and answer
     section.questions.forEach((q, qIdx) => {
       if (!q.question) {
         throw new Error(`Section ${index + 1}, Question ${qIdx + 1}: missing question text`);
@@ -417,15 +516,29 @@ async function callOpenAI(text, apiKey) {
 
 For each section, provide:
 1. A clear, descriptive title
-2. 3-5 relevant study questions that test understanding
-3. Key concepts (2-4 important terms or ideas)
+2. Multiple choice questions - generate AS MANY as needed to thoroughly cover all important concepts (each with 4 options, correct answer index 0-3, and explanation)
+3. 3-5 relevant open-ended study questions that test deep understanding
+4. Key concepts (2-4 important terms or ideas)
 
 Return your response as valid JSON in this exact format:
 {
   "sections": [
     {
       "title": "Section title",
-      "questions": ["Question 1?", "Question 2?", "Question 3?"],
+      "multipleChoiceQuestions": [
+        {
+          "question": "Question text?",
+          "options": ["A. First option", "B. Second option", "C. Third option", "D. Fourth option"],
+          "correctAnswer": 0,
+          "explanation": "Explanation of why the correct answer is right and others are wrong"
+        }
+      ],
+      "questions": [
+        {
+          "question": "Open-ended question?",
+          "answer": "Detailed answer"
+        }
+      ],
       "keyConcepts": ["concept1", "concept2", "concept3"]
     }
   ]
@@ -537,6 +650,41 @@ function generateMockAnalysis(text) {
       startPos: text.indexOf(sectionWords[0]),
       endPos: text.indexOf(sectionWords[sectionWords.length - 1]) + sectionWords[sectionWords.length - 1].length,
       whyMatters: `This section is crucial because it ${sections.length === 0 ? 'establishes the foundational principles' : sections.length === Math.floor(words.length / wordsPerSection) - 1 ? 'synthesizes all previous concepts and demonstrates their practical application' : 'builds upon earlier material and introduces essential concepts'}. Understanding this content will enhance your ability to apply these ideas in real-world scenarios and prepares you for more advanced topics ahead.`,
+      multipleChoiceQuestions: [
+        {
+          question: `What is the main focus of this section?`,
+          options: [
+            'Introducing completely new unrelated topics',
+            'Building upon foundational concepts',
+            'Summarizing unrelated material',
+            'Discussing irrelevant information'
+          ],
+          correctAnswer: 1,
+          explanation: 'The correct answer is B. This section builds upon foundational concepts by introducing key ideas that connect to earlier material. Option A is incorrect because the section relates to previous content. Option C is wrong because it focuses on new material, not summaries. Option D is incorrect as the section contains relevant, important information.'
+        },
+        {
+          question: `Why is understanding this section important?`,
+          options: [
+            'It has no practical application',
+            'It only repeats previous information',
+            'It enhances ability to apply ideas in real-world scenarios',
+            'It is optional supplementary material'
+          ],
+          correctAnswer: 2,
+          explanation: 'The correct answer is C. Understanding this section enhances your ability to apply these ideas in real-world scenarios. Option A is incorrect because the section has clear practical applications. Option B is wrong because the section introduces new concepts, not just repetition. Option D is incorrect as this is core material, not optional.'
+        },
+        {
+          question: `How does this section connect to other parts of the material?`,
+          options: [
+            'It stands completely alone',
+            'It contradicts previous sections',
+            'It builds upon earlier material and connects to broader themes',
+            'It has no relationship to other sections'
+          ],
+          correctAnswer: 2,
+          explanation: 'The correct answer is C. This section builds upon earlier material and connects to the broader themes of the material. Option A is incorrect because sections are interconnected. Option B is wrong because the section complements rather than contradicts. Option D is incorrect as the section is part of a cohesive learning path.'
+        }
+      ],
       questions: [
         {
           question: `What are the key concepts in this section?`,
