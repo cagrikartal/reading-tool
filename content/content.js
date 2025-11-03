@@ -38,33 +38,41 @@
   let capturedContent = null;
 
   // INTERCEPT API CALLS IMMEDIATELY (before Speechify loads content!)
-  console.log('🎣 Setting up EARLY API interception...');
-  const originalFetch = window.fetch;
-  window.fetch = async function(...args) {
-    const response = await originalFetch.apply(this, args);
-    const clonedResponse = response.clone();
+  // Technical Logic: Only intercept for Speechify domains, not needed for static OpenStax pages
+  // Business Logic: OpenStax serves static HTML, no API calls to intercept
+  const isOpenStax = window.location.hostname.includes('openstax.org');
 
-    try {
-      const url = args[0];
-      if (url && (url.includes('speechify.com') || url.includes('libraryitem') || url.includes('content'))) {
-        console.log(`🌐 Intercepted: ${url}`);
-        const data = await clonedResponse.json();
+  if (!isOpenStax) {
+    console.log('🎣 Setting up EARLY API interception (Speechify mode)...');
+    const originalFetch = window.fetch;
+    window.fetch = async function(...args) {
+      const response = await originalFetch.apply(this, args);
+      const clonedResponse = response.clone();
 
-        // Quick check for content
-        const fields = ['text', 'content', 'fullText', 'body', 'data', 'chunks'];
-        for (const field of fields) {
-          if (data[field] && typeof data[field] === 'string' && data[field].length > 1000) {
-            console.log(`  ✅ CAPTURED ${data[field].length} chars from ${field}`);
-            capturedContent = data[field];
-            break;
+      try {
+        const url = args[0];
+        if (url && (url.includes('speechify.com') || url.includes('libraryitem') || url.includes('content'))) {
+          console.log(`🌐 Intercepted: ${url}`);
+          const data = await clonedResponse.json();
+
+          // Quick check for content
+          const fields = ['text', 'content', 'fullText', 'body', 'data', 'chunks'];
+          for (const field of fields) {
+            if (data[field] && typeof data[field] === 'string' && data[field].length > 1000) {
+              console.log(`  ✅ CAPTURED ${data[field].length} chars from ${field}`);
+              capturedContent = data[field];
+              break;
+            }
           }
         }
-      }
-    } catch (e) {}
+      } catch (e) {}
 
-    return response;
-  };
-  console.log('  ✓ Early interception active!');
+      return response;
+    };
+    console.log('  ✓ Early interception active!');
+  } else {
+    console.log('📚 OpenStax mode detected - skipping API interception (static HTML content)');
+  }
 
   /**
    * BREAKTHROUGH: Intercept Speechify API calls to get full content
@@ -293,7 +301,9 @@
 
     // Define ALL content selectors we want to track
     // Technical Logic: Capture headings, paragraphs, lists, tables, captions, blockquotes, code
-    const contentSelectors = 'h1, h2, h3, h4, h5, h6, p, li, td, th, figcaption, blockquote, pre, code, span[class*="caption"], div[class*="caption"], div[class*="heading"]';
+    // Business Logic: Now includes OpenStax-specific selectors for textbook content
+    // OpenStax selectors: [data-type="page"], [data-type="note"], .os-text, .term, [data-type="exercise"]
+    const contentSelectors = 'h1, h2, h3, h4, h5, h6, p, li, td, th, figcaption, blockquote, pre, code, span[class*="caption"], div[class*="caption"], div[class*="heading"], [data-type="page"] p, [data-type="composite-page"] p, .os-text p, .term, [data-type="note"], [data-type="exercise"], .os-figure figcaption, .os-table caption';
 
     const observer = new MutationObserver((mutations) => {
       mutations.forEach(mutation => {
@@ -346,6 +356,8 @@
     });
 
     // Initial capture of ALL content elements on page
+    // Technical Logic: Captures all matching elements at page load for immediate tracking
+    // Business Logic: Ensures OpenStax content is captured even before user interaction
     document.querySelectorAll(contentSelectors).forEach(el => {
       const text = el.textContent.trim();
       if (text.length >= 5 &&
@@ -452,7 +464,12 @@
     const extractionResults = [];
 
     // Strategy 1: Try specific selectors
+    // Technical Logic: Now includes OpenStax-specific selectors first for better accuracy
+    // Business Logic: OpenStax uses semantic data-type attributes for content structure
     const selectors = [
+      '[data-type="page"]',
+      '[data-type="composite-page"]',
+      '.os-text',
       'article',
       '[role="article"]',
       '[role="main"]',
@@ -489,7 +506,9 @@
     }
 
     // Strategy 2: Aggregate all content-like divs and paragraphs
-    const contentElements = document.querySelectorAll('p, div[class*="text"], div[class*="content"], div[class*="paragraph"]');
+    // Technical Logic: Now includes OpenStax-specific elements for comprehensive extraction
+    // OpenStax elements: [data-type] paragraphs, .os-text, key terms, notes, exercises
+    const contentElements = document.querySelectorAll('p, div[class*="text"], div[class*="content"], div[class*="paragraph"], [data-type="page"] p, [data-type="composite-page"] p, .os-text p, .term, [data-type="note"] p, [data-type="exercise"] p');
     if (contentElements.length > 0) {
       const aggregatedText = Array.from(contentElements)
         .map(el => (el.innerText || el.textContent || '').trim())
@@ -1254,7 +1273,9 @@
     console.log('🎯 Injecting study dots...');
 
     // Find all content paragraphs on the page
-    const paragraphs = Array.from(document.querySelectorAll('p')).filter(p => {
+    // Technical Logic: Now includes OpenStax-specific paragraph selectors
+    // Business Logic: Ensures dots appear correctly in OpenStax textbook structure
+    const paragraphs = Array.from(document.querySelectorAll('p, [data-type="page"] p, [data-type="composite-page"] p, .os-text p')).filter(p => {
       const text = p.textContent.trim();
       return text.length > 100 && p.offsetParent !== null; // Visible content paragraphs
     });
@@ -1327,23 +1348,40 @@
     document.querySelectorAll('.speechify-study-dot').forEach(dot => dot.remove());
 
     // Find all paragraphs currently in DOM
-    const allParagraphs = Array.from(document.querySelectorAll('p'));
+    // Technical Logic: Now includes OpenStax-specific paragraph selectors for proper dot placement
+    // Business Logic: Ensures dots persist correctly during OpenStax page scrolling/navigation
+    const allParagraphs = Array.from(document.querySelectorAll('p, [data-type="page"] p, [data-type="composite-page"] p, .os-text p'));
 
-    // For each section, try to find its paragraph and inject dot BEFORE it
-    sectionData.forEach(section => {
-      const matchingParagraph = allParagraphs.find(p => {
-        const text = p.textContent.trim().substring(0, 150); // Match first 150 chars
-        return text === section.paragraphText;
-      });
+    // Determine which section is the last one
+    const lastSectionIndex = sectionData.length - 1;
 
-      if (matchingParagraph) {
-        // Check if dot already exists before this paragraph
-        const previousSibling = matchingParagraph.previousSibling;
-        const alreadyHasDot = previousSibling?.classList?.contains('speechify-study-dot');
+    // For each section, try to find its paragraph and inject dot
+    sectionData.forEach((section, idx) => {
+      const isLastSection = idx === lastSectionIndex;
 
-        if (!alreadyHasDot) {
+      if (isLastSection) {
+        // LAST SECTION: Simple - just put dot after the VERY LAST paragraph in DOM
+        // Business Logic: Don't overcomplicate - user wants dot at the end of the text!
+        const lastParagraph = allParagraphs[allParagraphs.length - 1];
+        if (lastParagraph) {
           const dot = createStudyDot(section, section.index);
-          insertDotBeforeParagraph(matchingParagraph, dot);
+          insertDotAfterParagraph(lastParagraph, dot);
+        }
+      } else {
+        // OTHER SECTIONS: Use paragraph matching as before
+        const matchingParagraph = allParagraphs.find(p => {
+          const text = p.textContent.trim().substring(0, 150);
+          return text === section.paragraphText;
+        });
+
+        if (matchingParagraph) {
+          const previousSibling = matchingParagraph.previousSibling;
+          const alreadyHasDot = previousSibling?.classList?.contains('speechify-study-dot');
+
+          if (!alreadyHasDot) {
+            const dot = createStudyDot(section, section.index);
+            insertDotBeforeParagraph(matchingParagraph, dot);
+          }
         }
       }
     });

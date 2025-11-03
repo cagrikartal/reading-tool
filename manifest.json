@@ -8,11 +8,12 @@
     "activeTab"
   ],
   "host_permissions": [
-    "*://*.speechify.com/*"
+    "*://*.speechify.com/*",
+    "*://*.openstax.org/*"
   ],
   "content_scripts": [
     {
-      "matches": ["*://*.speechify.com/*"],
+      "matches": ["*://*.speechify.com/*", "*://*.openstax.org/*"],
       "js": ["content/content.js"],
       "css": ["content/styles.css"],
       "run_at": "document_idle"

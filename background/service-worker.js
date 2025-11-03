@@ -259,7 +259,10 @@ CRITICAL: The startingSentence must be copied EXACTLY from the source text - thi
 
 QUALITY STANDARDS:
 - Pre-study materials should prime the learner's mind for what's coming
-- Create 5-8 sections depending on text length and complexity
+- Create AS MANY sections as pedagogically appropriate - let the natural organization of the material guide you
+- Identify genuine topic boundaries, concept shifts, and natural reflection points
+- Each section should represent a coherent learning unit where it makes sense to pause and reflect
+- Do NOT artificially limit or expand the number of sections - follow the material's inherent structure
 - Each section should be substantial and meaningful
 - Questions should require thought, not just recall
 - Answers should teach, not just state facts
@@ -544,7 +547,7 @@ Return your response as valid JSON in this exact format:
   ]
 }
 
-Create 5-8 sections depending on text length. Each section should cover a coherent topic.
+Create AS MANY sections as the material naturally requires - follow topic boundaries and natural reflection points. Each section should cover ONE coherent concept or learning unit where it makes pedagogical sense to pause and test understanding.
 
 TEXT TO ANALYZE:
 ${text.substring(0, 15000)}${text.length > 15000 ? '\n\n[Text truncated for API limits]' : ''}`;
