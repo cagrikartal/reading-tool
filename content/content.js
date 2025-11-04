@@ -1,7 +1,7 @@
 /**
- * Speechify Study Assistant - Content Script
+ * Reading Tool - Content Script
  *
- * This script runs on Speechify pages to:
+ * This script runs on reading pages to:
  * 1. Extract text content from the learning material
  * 2. Send to LLM for sectionization and question generation
  * 3. Inject interactive dots at section boundaries
@@ -15,7 +15,7 @@
 (function() {
   'use strict';
 
-  console.log('🎓 Speechify Study Assistant loaded');
+  console.log('🎓 Reading Tool loaded');
 
   // Configuration
   const CONFIG = {
@@ -2337,7 +2337,7 @@
    * Business Logic: Simple approach - user controls everything
    */
   function initialize() {
-    console.log('🚀 Initializing Speechify Study Assistant...');
+    console.log('🚀 Initializing Reading Tool...');
     console.log('📝 Text tracking active - scroll through content, then click Extract button!');
 
     // START TRACKING TEXT NODES IMMEDIATELY

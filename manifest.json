@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "Speechify Study Assistant",
+  "name": "Reading Tool",
   "version": "1.0.0",
-  "description": "AI-powered study assistant for Speechify that generates questions and study materials from your learning content",
+  "description": "AI-powered reading assistant that generates questions and study materials from your learning content",
   "permissions": [
     "storage",
     "activeTab"

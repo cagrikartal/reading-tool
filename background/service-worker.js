@@ -1,5 +1,5 @@
 /**
- * Speechify Study Assistant - Background Service Worker
+ * Reading Tool - Background Service Worker
  *
  * Handles:
  * - LLM API calls (content scripts can't make cross-origin requests)
@@ -10,7 +10,7 @@
  * Security: API keys stored securely, never exposed to content scripts
  */
 
-console.log('🔧 Speechify Study Assistant service worker loaded');
+console.log('🔧 Reading Tool service worker loaded');
 
 /**
  * Listen for messages from content script
@@ -789,7 +789,7 @@ chrome.runtime.onInstalled.addListener((details) => {
 
   if (details.reason === 'install') {
     // First time installation
-    console.log('🎉 Welcome to Speechify Study Assistant!');
+    console.log('🎉 Welcome to Reading Tool!');
   } else if (details.reason === 'update') {
     console.log('⬆️ Extension updated');
   }
